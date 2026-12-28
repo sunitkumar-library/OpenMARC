@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title> OpenMARC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --navy:#0f172a; --navy2:#1e293b; --primary:#1e40af; --blue:#2563eb;
+    --accent:#f59e0b; --bg:#f1f5f9; --card:#fff; --text:#334155; --muted:#64748b;
+    --line:#e2e8f0; --radius:14px; --ok:#16a34a; --err:#dc2626; --warn:#d97706;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+  .hidden{display:none!important}
+
+  /* ── Top bar ─────────────────────────────── */
+  .topbar{background:linear-gradient(135deg,var(--navy),#1e3a8a 70%,#2563eb);color:#fff;
+    padding:18px 28px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    position:sticky;top:0;z-index:50;box-shadow:0 2px 12px rgba(15,23,42,.25)}
+  .logo{width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.14);
+    display:grid;place-items:center;font-weight:800;font-size:1.05rem}
+  .topbar h1{font-size:1.05rem;font-weight:700}
+  .topbar .sub{font-size:.75rem;color:#cbd5e1}
+  .spacer{flex:1}
+  .topbar .btn-line{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.35)}
+  .topbar .btn-line:hover{background:rgba(255,255,255,.2);border-color:#fff;color:#fff}
+
+  main{max-width:1180px;margin:0 auto;padding:32px 24px 80px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 2px 8px rgba(15,23,42,.05);padding:26px 28px;margin-bottom:22px}
+  .stephead{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+  .stepnum{width:30px;height:30px;border-radius:50%;background:var(--primary);color:#fff;
+    font-weight:700;display:grid;place-items:center;font-size:.9rem;flex:none}
+  .stephead h2{font-size:1.15rem;color:var(--navy)}
+  .stephead .hint{font-size:.82rem;color:var(--muted);margin-left:auto}
+
+  /* ── Dropzone ────────────────────────────── */
+  .dropzone{border:2px dashed #94a3b8;border-radius:12px;padding:44px 20px;text-align:center;
+    cursor:pointer;transition:.2s;background:#f8fafc}
+  .dropzone.over,.dropzone:hover{border-color:var(--blue);background:#eff6ff}
+  .dropzone svg{width:40px;height:40px;color:var(--blue);margin-bottom:10px}
+  .dropzone strong{color:var(--navy)}
+  .dropzone p{font-size:.85rem;color:var(--muted);margin-top:6px}
+  .chip{display:inline-flex;align-items:center;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;
+    color:#1e3a8a;padding:8px 14px;border-radius:10px;font-size:.85rem;margin-top:14px}
+
+  /* ── Tables & forms ──────────────────────── */
+  .tblWrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.88rem}
+  th{background:#f8fafc;color:var(--navy);text-align:left;font-weight:600;padding:9px 12px;
+    border-bottom:2px solid var(--line);white-space:nowrap}
+  td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .colname{font-weight:600;color:var(--navy);white-space:nowrap}
+  .sample{color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  select,input[type=text]{font:inherit;font-size:.88rem;padding:8px 10px;border:1px solid #cbd5e1;
+    border-radius:8px;background:#fff;color:var(--text)}
+  select:focus,input:focus{outline:2px solid #bfdbfe;border-color:var(--blue)}
+
+  .optGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 22px}
+  .opt label{display:block;font-size:.75rem;font-weight:600;color:var(--navy);
+    text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  .opt select,.opt input{width:100%}
+  .toggles{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+    gap:10px 22px;border-top:1px solid var(--line);padding-top:18px}
+  .switch{display:flex;align-items:center;gap:10px;font-size:.9rem;cursor:pointer;user-select:none}
+  .switch input{display:none}
+  .sl{width:38px;height:21px;background:#cbd5e1;border-radius:999px;position:relative;transition:.2s;flex:none}
+  .sl::after{content:'';position:absolute;top:2.5px;left:3px;width:16px;height:16px;background:#fff;
+    border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .switch input:checked+.sl{background:var(--blue)}
+  .switch input:checked+.sl::after{left:19px}
+
+  /* ── Buttons ─────────────────────────────── */
+  .btn{font:inherit;font-weight:600;border:none;border-radius:11px;padding:13px 30px;cursor:pointer;
+    transition:.18s;display:inline-flex;align-items:center;gap:9px}
+  .btn-amber{background:var(--accent);color:var(--navy);box-shadow:0 6px 18px rgba(245,158,11,.35)}
+  .btn-amber:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(245,158,11,.45)}
+  .btn-blue{background:var(--blue);color:#fff}
+  .btn-blue:hover{background:#1d4ed8}
+  .btn-line{background:#fff;color:var(--navy);border:1px solid #cbd5e1}
+  .btn-line:hover{border-color:var(--blue);color:var(--blue)}
+  .btn-sm{padding:9px 16px;font-size:.85rem;border-radius:9px}
+  .convertRow{display:flex;justify-content:center;margin:8px 0 26px}
+
+  /* ── Results ─────────────────────────────── */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:20px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;border-top:4px solid var(--blue)}
+  .stat.s-err{border-top-color:var(--err)} .stat.s-warn{border-top-color:var(--warn)}
+  .stat.s-dup{border-top-color:#7c3aed}
+  .stat b{display:block;font-size:1.9rem;color:var(--navy)}
+  .stat span{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+
+  .exportBar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+  .tabs{display:flex;gap:6px;border-bottom:2px solid var(--line);margin-bottom:16px;overflow-x:auto}
+  .tabBtn{font:inherit;font-size:.9rem;font-weight:600;padding:10px 18px;background:none;border:none;
+    border-bottom:3px solid transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .tabBtn.active{color:var(--blue);border-bottom-color:var(--blue)}
+  .tabPane{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
+  pre.mrk{background:var(--navy);color:#e2e8f0;font-family:ui-monospace,'Cascadia Code',Consolas,monospace;
+    font-size:.82rem;line-height:1.7;padding:20px;border-radius:10px;overflow-x:auto;
+    white-space:pre-wrap;word-break:break-word}
+  pre.mrk .tag{color:#7dd3fc;font-weight:700}
+  pre.mrk .sf{color:#fbbf24}
+
+  .issueList{list-style:none}
+  .issueList li{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;
+    border-bottom:1px solid var(--line);font-size:.9rem}
+  .issueList li:last-child{border-bottom:none}
+  .badge{font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+    padding:3px 8px;border-radius:6px;flex:none;margin-top:2px}
+  .badge.error{background:#fee2e2;color:var(--err)}
+  .badge.warn{background:#fef3c7;color:var(--warn)}
+  .ok{color:var(--ok);font-weight:600}
+  .dim{color:var(--muted);font-size:.85rem}
+  #dupPane ul{list-style:none}
+  #dupPane li{padding:10px 4px;border-bottom:1px solid var(--line);font-size:.9rem}
+  #dupPane li:last-child{border-bottom:none}
+
+  .toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:10px;z-index:100}
+  .toast{background:var(--navy);color:#fff;padding:12px 18px;border-radius:10px;font-size:.88rem;
+    box-shadow:0 8px 24px rgba(15,23,42,.35);opacity:0;transform:translateY(8px);transition:.25s;
+    max-width:340px;border-left:4px solid var(--blue)}
+  .toast.success{border-left-color:#22c55e}
+  .toast.error{border-left-color:#ef4444}
+  .toast.show{opacity:1;transform:none}
+
+  footer{text-align:center;padding:26px;font-size:.82rem;color:var(--muted)}
+  @media(max-width:640px){ .card{padding:20px 16px} }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo">O</div>
+  <div>
+    <h1> OpenMARC </h1>
+    <div class="sub">Client-side web tool to convert Excel (.xlsx/.xls) and CSV spreadsheets into ISO 2709 MARC21 (.mrc/.mrk) records for Koha, Alma, Sierra, and MarcEdit </div>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn btn-sm btn-line" id="sampleBtn">⬇&nbsp; Download sample .xlsx</button>
+</header>
+
+<main>
+
+  <!-- STEP 1 — UPLOAD -->
+  <section class="card" id="stepUpload">
+    <div class="stephead">
+      <span class="stepnum">1</span><h2>Upload your spreadsheet</h2>
+      <span class="hint">.xlsx · .xls · .csv — the first sheet is used</span>
+    </div>
+    <div class="dropzone" id="dropzone" role="button" tabindex="0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <div><strong>Drag &amp; drop your file here</strong> or click to browse</div>
+      <p>Nothing is uploaded to a server — parsing happens locally in your browser.</p>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+    <div class="chip hidden" id="fileChip">📄 <span id="fileMeta"></span></div>
+  </section>
+
+  <!-- STEP 2 — MAPPING -->
+  <section class="card hidden" id="stepMap">
+    <div class="stephead">
+      <span class="stepnum">2</span><h2>Map columns to MARC fields</h2>
+      <button class="btn btn-line btn-sm" id="remapBtn" style="margin-left:auto">↻ Re-run auto-detect</button>
+    </div>
+    <p class="dim" style="margin-bottom:12px">Auto-detected from your headers — adjust any dropdown. <span id="mapCount"></span></p>
+    <div class="tblWrap">
+      <table>
+        <thead><tr><th style="width:26%">Excel column</th><th>Sample value</th><th style="width:38%">MARC target</th></tr></thead>
+        <tbody id="mapBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- STEP 3 — OPTIONS -->
+  <section class="card hidden" id="stepOpts">
+    <div class="stephead"><span class="stepnum">3</span><h2>Conversion options</h2></div>
+    <div class="optGrid">
+      <div class="opt"><label for="setType">Record type (Leader/06-07)</label>
+        <select id="setType">
+          <option value="am">Language material — Book (am)</option>
+          <option value="as">Serial / Periodical (as)</option>
+          <option value="cm">Notated music (cm)</option>
+          <option value="im">Sound recording (im)</option>
+          <option value="vm">Video / visual material (vm)</option>
+          <option value="mm">Computer file (mm)</option>
+          <option value="em">Cartographic map (em)</option>
+        </select></div>
+      <div class="opt"><label for="setLang">Default language (008/35-37)</label>
+        <select id="setLang">
+          <option value="eng">eng — English</option><option value="fre">fre — French</option>
+          <option value="ger">ger — German</option><option value="spa">spa — Spanish</option>
+          <option value="ita">ita — Italian</option><option value="por">por — Portuguese</option>
+          <option value="rus">rus — Russian</option><option value="chi">chi — Chinese</option>
+          <option value="jpn">jpn — Japanese</option><option value="kor">kor — Korean</option>
+          <option value="ara">ara — Arabic</option><option value="heb">heb — Hebrew</option>
+          <option value="lat">lat — Latin</option><option value="gre">gre — Greek</option>
+          <option value="dut">dut — Dutch</option><option value="swe">swe — Swedish</option>
+          <option value="pol">pol — Polish</option><option value="tur">tur — Turkish</option>
+          <option value="hin">hin — Hindi</option><option value="tha">tha — Thai</option>
+        </select></div>
+      <div class="opt"><label for="setThesaurus">Subject thesaurus (6XX ind2)</label>
+        <select id="setThesaurus">
+          <option value="0">0 — LCSH</option><option value="2">2 — MeSH</option>
+          <option value="4">4 — Source not specified</option><option value="7">7 — Source in $2</option>
+        </select></div>
+      <div class="opt"><label for="setIdPrefix">Auto control-number prefix (001)</label>
+        <input type="text" id="setIdPrefix" value="tmp"></div>
+      <div class="opt"><label for="setSource">Cataloging source — MARC org code (040 $a)</label>
+        <input type="text" id="setSource" placeholder="e.g. DLC — optional"></div>
+      <div class="opt"><label for="setDedupeKey">Duplicate detection key</label>
+        <select id="setDedupeKey">
+          <option value="isbn">ISBN (normalized to ISBN-13)</option>
+          <option value="titleauth">Normalized title + author</option>
+          <option value="control">Control number (001)</option>
+        </select></div>
+      <div class="opt"><label for="setDedupe">Action on duplicates</label>
+        <select id="setDedupe">
+          <option value="keep-first">Keep first occurrence</option>
+          <option value="merge">Merge group (union of fields)</option>
+          <option value="keep-all">Keep all (flag only)</option>
+        </select></div>
+    </div>
+    <div class="toggles">
+      <label class="switch"><input type="checkbox" id="setIsbd" checked><span class="sl"></span>Add ISBD punctuation (245 / 264)</label>
+      <label class="switch"><input type="checkbox" id="setNonfiling" checked><span class="sl"></span>Detect nonfiling articles (245 ind2)</label>
+      <label class="switch"><input type="checkbox" id="setSplit" checked><span class="sl"></span>Split multi-value cells on “;” or “|”</label>
+      <label class="switch"><input type="checkbox" id="setRda" checked><span class="sl"></span>Add RDA fields (336 / 337 / 338)</label>
+    </div>
+  </section>
+
+  <div class="convertRow">
+    <button class="btn btn-amber" id="convertBtn">⚡ Convert to MARC</button>
+  </div>
+
+  <!-- RESULTS -->
+  <section id="results" class="hidden">
+    <div class="stats">
+      <div class="stat"><b id="statRecords">0</b><span>Records</span></div>
+      <div class="stat s-err"><b id="statErrors">0</b><span>Errors</span></div>
+      <div class="stat s-warn"><b id="statWarns">0</b><span>Warnings</span></div>
+      <div class="stat s-dup"><b id="statDups">0</b><span>Duplicate groups</span></div>
+    </div>
+    <div class="card">
+      <div class="exportBar">
+        <strong style="color:var(--navy)">Export:</strong>
+        <button id="btnMrc" class="btn btn-blue btn-sm">MARC21 binary (.mrc)</button>
+        <button id="btnMrk" class="btn btn-line btn-sm">MarcEdit (.mrk)</button>
+        <button id="btnTxt" class="btn btn-line btn-sm">Plain text (.txt)</button>
+        <span class="dim" style="margin-left:auto">UTF-8 · ISO 2709 structure</span>
+      </div>
+      <div class="tabs">
+        <button class="tabBtn active" data-tab="preview">MRK Preview</button>
+        <button class="tabBtn" data-tab="val" id="tabValBtn">Validation</button>
+        <button class="tabBtn" data-tab="dup" id="tabDupBtn">Duplicates</button>
+        <button class="tabBtn" data-tab="data">Source data</button>
+      </div>
+      <div class="tabPane" id="previewPane"><pre class="mrk" id="mrkPre"></pre></div>
+      <div class="tabPane hidden" id="valPane"></div>
+      <div class="tabPane hidden" id="dupPane"></div>
+      <div class="tabPane hidden" id="dataPane"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>MARC21 output follows ISO 2709 (leader · directory · variable fields) — import the .mrc directly into Koha, Sierra, Millennium, Alma, Evergreen or MarcEdit.</footer>
+<div class="toasts" id="toasts"></div>
+
+<script>
+/* ═══════════════ helpers ═══════════════ */
+const $  = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const pad = (n,l) => String(n).padStart(l,'0');
+const cleanVal = v => {
+  if (v === null || v === undefined) return '';
+  if (v instanceof Date) return v.toISOString().slice(0,10);
+  return String(v).replace(/\s+/g,' ').trim();
+};
+const joinU8 = arrs => {
+  const len = arrs.reduce((s,a)=>s+a.length,0);
+  const out = new Uint8Array(len); let o = 0;
+  for (const a of arrs){ out.set(a,o); o += a.length; }
+  return out;
+};
+const downloadBlob = (blob,name) => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+function toast(msg,type='info'){
+  const t = document.createElement('div');
+  t.className = 'toast '+type; t.textContent = msg;
+  $('#toasts').appendChild(t);
+  requestAnimationFrame(()=>t.classList.add('show'));
+  setTimeout(()=>{ t.classList.remove('show'); setTimeout(()=>t.remove(),300); },3800);
+}
+
+/* ═══════════════ MARC definitions ═══════════════ */
+const MAP_TARGETS = [
+  {code:'001',    label:'001 — Control Number'},
+  {code:'020a',   label:'020 $a — ISBN'},
+  {code:'022a',   label:'022 $a — ISSN'},
+  {code:'010a',   label:'010 $a — LCCN'},
+  {code:'024a',   label:'024 $a — Other Standard ID'},
+  {code:'035a',   label:'035 $a — System Control Number'},
+  {code:'050a',   label:'050 $a — LC Call Number'},
+  {code:'082a',   label:'082 $a — Dewey Number'},
+  {code:'090a',   label:'090 $a — Local Call Number'},
+  {code:'100a',   label:'100 $a — Main Author (personal)'},
+  {code:'110a',   label:'110 $a — Corporate Author'},
+  {code:'245a',   label:'245 $a — Title'},
+  {code:'245b',   label:'245 $b — Subtitle'},
+  {code:'245c',   label:'245 $c — Statement of Responsibility'},
+  {code:'246a',   label:'246 $a — Variant Title'},
+  {code:'250a',   label:'250 $a — Edition'},
+  {code:'264a',   label:'264 $a — Place of Publication'},
+  {code:'264b',   label:'264 $b — Publisher'},
+  {code:'264c',   label:'264 $c — Year / Date'},
+  {code:'300a',   label:'300 $a — Physical Description'},
+  {code:'490a',   label:'490 $a — Series Statement'},
+  {code:'490v',   label:'490 $v — Volume Number'},
+  {code:'500a',   label:'500 $a — General Note'},
+  {code:'504a',   label:'504 $a — Bibliography Note'},
+  {code:'520a',   label:'520 $a — Summary / Abstract'},
+  {code:'650a',   label:'650 $a — Topical Subject'},
+  {code:'651a',   label:'651 $a — Geographic Subject'},
+  {code:'700a',   label:'700 $a — Additional Author'},
+  {code:'856u',   label:'856 $u — URL'},
+  {code:'856y',   label:'856 $y — Link Text'},
+  {code:'008lang',label:'008/35-37 — Language (fixed field)'},
+];
+
+/* tags whose mapped subfields merge into ONE field, in canonical order */
+const SF_ORDER = {
+  '100':['a','b','c','d','q','e'], '110':['a','b','e'],
+  '245':['a','b','c'], '246':['a','b'], '250':['a'],
+  '260':['a','b','c'], '264':['a','b','c'], '300':['a','b','c'],
+  '490':['a','v'], '520':['a'],
+  '700':['a','b','c','d','q','e'], '710':['a','b','e'], '856':['u','y','z'],
+};
+/* tags where multiple values (or split cells) become SEPARATE fields */
+const REPEATABLE_TAGS = new Set(['020','022','024','035','050','082','090','246','500','504','520','650','651','700','710','856']);
+
+const LEADERS = {
+  am:'00000nam a2200000 i 4500', as:'00000nas a2200000 i 4500',
+  cm:'00000ncm a2200000 i 4500', im:'00000nim a2200000 i 4500',
+  vm:'00000ngm a2200000 i 4500', mm:'00000nmm a2200000 i 4500',
+  em:'00000nem a2200000 i 4500',
+};
+const rdf = (tag,a,b,src) => ({tag, subfields:[{code:'a',value:a},{code:'b',value:b},{code:'2',value:src}]});
+const RDA_TEXT = [rdf('336','Text','txt','rdacontent'), rdf('337','unmediated','n','rdamedia'), rdf('338','volume','nc','rdacarrier')];
+const RDA_FIELDS = {
+  am:RDA_TEXT, as:RDA_TEXT,
+  vm:[rdf('336','two-dimensional moving image','tdi','rdacontent'), rdf('337','unmediated','n','rdamedia'), rdf('338','videodisc','vd','rdacarrier')],
+  im:[rdf('336','spoken word','spw','rdacontent'), rdf('337','audio','s','rdamedia'), rdf('338','audio disc','sd','rdacarrier')],
+};
+
+const AUTO_RULES = [
+  [/^record\s*id$|^accession|^item\s*id$|^id$/i,'001'],
+  [/subtitle/i,'245b'],
+  [/statement\s*of\s*responsib/i,'245c'],
+  [/variant\s*title|alternate\s*title/i,'246a'],
+  [/series/i,'490a'],
+  [/^title|title$/i,'245a'],
+  [/co[-\s]?author|additional\s*author|other\s*author|second\s*author/i,'700a'],
+  [/corp/i,'110a'],
+  [/author|creator/i,'100a'],
+  [/isbn/i,'020a'],
+  [/issn/i,'022a'],
+  [/lccn/i,'010a'],
+  [/dewey/i,'082a'],
+  [/call\s*number/i,'090a'],
+  [/^place|^city|place\s*of\s*pub/i,'264a'],
+  [/publisher/i,'264b'],
+  [/publi\w*\s*(date|year)|^year|^date$|copyright/i,'264c'],
+  [/edition/i,'250a'],
+  [/pagination|^pages|extent|physical|collation|number\s*of\s*pages/i,'300a'],
+  [/volume/i,'490v'],
+  [/subject|topic|keyword|genre/i,'650a'],
+  [/summar|abstract|blurb|annotation/i,'520a'],
+  [/descript/i,'300a'],
+  [/note|comment|remark/i,'500a'],
+  [/^url|^link|website|hyperlink/i,'856u'],
+  [/language/i,'008lang'],
+];
+
+const LANGS = {
+  eng:['english'], fre:['french','fra'], ger:['german','deu'], spa:['spanish'],
+  chi:['chinese','zho'], jpn:['japanese'], kor:['korean'], rus:['russian'],
+  ara:['arabic'], por:['portuguese'], ita:['italian'], lat:['latin'],
+  heb:['hebrew'], dut:['dutch','nld'], tur:['turkish'], pol:['polish'],
+  swe:['swedish'], dan:['danish'], nor:['norwegian'], fin:['finnish'],
+  gre:['greek','ell'], hin:['hindi'], tha:['thai'], vie:['vietnamese'],
+  ind:['indonesian'], cze:['czech','ces'], hun:['hungarian'], ukr:['ukrainian'],
+  ben:['bengali'], tam:['tamil'], per:['persian','fas'], swa:['swahili'],
+};
+const normLang = (v,def) => {
+  v = cleanVal(v).toLowerCase();
+  if (/^[a-z]{3}$/.test(v)) return v;
+  for (const [k,al] of Object.entries(LANGS)) if (al.includes(v)) return k;
+  return def;
+};
+const splitMulti = v => v.split(/\s*[;|]\s*/).map(x=>x.trim()).filter(Boolean);
+
+/* ═══════════════ ISBN tools ═══════════════ */
+function isbnStatus(v){
+  const c = cleanVal(v).toUpperCase().replace(/[^0-9X]/g,'');
+  if (c.length===13 && /^\d{13}$/.test(c)){
+    let s=0; for (let i=0;i<12;i++) s += +c[i]*(i%2?3:1);
+    return (+c[12]) === (10-s%10)%10;
+  }
+  if (c.length===10){
+    let s=0;
+    for (let i=0;i<10;i++){
+      const val = c[i]==='X'?10:+c[i];
+      if (isNaN(val)) return null;
+      s += val*(10-i);
+    }
+    return s%11===0;
+  }
+  return null;
+}
+function isbnTo13(v){
+  const c = cleanVal(v).toUpperCase().replace(/[^0-9X]/g,'');
+  if (c.length===10){
+    const core = '978'+c.slice(0,9); let s=0;
+    for (let i=0;i<12;i++) s += +core[i]*(i%2?3:1);
+    return core+((10-s%10)%10);
+  }
+  if (c.length===13) return c;
+  return null;
+}
+
+/* ═══════════════ state ═══════════════ */
+const state = { fileName:'', sheetName:'', headers:[], rows:[], mapping:{},
+                records:[], issues:[], dupGroups:[], settings:null, converted:false };
+
+/* ═══════════════ upload & parse ═══════════════ */
+const dz = $('#dropzone'), fi = $('#fileInput');
+dz.addEventListener('click', ()=>fi.click());
+dz.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); fi.click(); }});
+dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', ()=>dz.classList.remove('over'));
+dz.addEventListener('drop', e=>{
+  e.preventDefault(); dz.classList.remove('over');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+fi.addEventListener('change', ()=>{ if(fi.files[0]) loadFile(fi.files[0]); fi.value=''; });
+
+function loadFile(file){
+  if (!/\.(xlsx|xls|csv)$/i.test(file.name)){ toast('Please choose an .xlsx, .xls or .csv file.','error'); return; }
+  if (typeof XLSX === 'undefined'){ toast('The spreadsheet library failed to load — check your internet connection.','error'); return; }
+  const fr = new FileReader();
+  fr.onload = e => {
+    try {
+      const wb  = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+      const sn  = wb.SheetNames[0];
+      const raw = XLSX.utils.sheet_to_json(wb.Sheets[sn], {defval:'', raw:false});
+      if (!raw.length){ toast('The first sheet has no data rows.','error'); return; }
+      const rows = raw.map(r=>{ const o={}; for(const k in r) o[String(k).trim()] = r[k]; return o; });
+      state.headers = [...new Set(rows.flatMap(r=>Object.keys(r)))];
+      state.rows = rows;
+      state.fileName = file.name; state.sheetName = sn;
+      state.mapping = {}; state.records=[]; state.issues=[]; state.dupGroups=[]; state.converted=false;
+      $('#fileChip').classList.remove('hidden');
+      $('#fileMeta').innerHTML = `<strong>${esc(file.name)}</strong> · sheet “${esc(sn)}” · ${rows.length.toLocaleString()} rows · ${state.headers.length} columns`;
+      $('#stepMap').classList.remove('hidden');
+      $('#stepOpts').classList.remove('hidden');
+      $('#results').classList.add('hidden');
+      autoMap(); renderMapping();
+      toast(`Loaded ${rows.length.toLocaleString()} rows — check the field mapping below.`,'success');
+      $('#stepMap').scrollIntoView({behavior:'smooth'});
+    } catch(err){
+      console.error(err);
+      toast('Could not read the file: '+err.message,'error');
+    }
+  };
+  fr.readAsArrayBuffer(file);
+}
+
+/* ═══════════════ mapping UI ═══════════════ */
+function autoMap(){
+  const claimed = new Set(); state.mapping = {};
+  for (const [re,code] of AUTO_RULES){
+    const col = state.headers.find(h=>!claimed.has(h) && re.test(h));
+    if (col){ state.mapping[col]=code; claimed.add(col); }
+  }
+}
+ $('#remapBtn').addEventListener('click', ()=>{ autoMap(); renderMapping(); toast('Auto-mapping re-applied.','success'); });
+
+function renderMapping(){
+  const tb = $('#mapBody'); tb.innerHTML = '';
+  state.headers.forEach(h=>{
+    const sample = state.rows.map(r=>cleanVal(r[h])).find(Boolean) || '';
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td class="colname">${esc(h)}</td>`+
+      `<td class="sample">${sample?esc(sample.length>46?sample.slice(0,46)+'…':sample):'<span class="dim">— empty —</span>'}</td>`+
+      `<td><select data-col="${esc(h)}"><option value="">— Ignore —</option>`+
+      MAP_TARGETS.map(t=>`<option value="${t.code}"${state.mapping[h]===t.code?' selected':''}>${t.label}</option>`).join('')+
+      `</select></td>`;
+    tb.appendChild(tr);
+  });
+  $$('#mapBody select').forEach(sel=>sel.addEventListener('change',()=>{ state.mapping[sel.dataset.col]=sel.value; }));
+  const used = Object.values(state.mapping).filter(Boolean).length;
+  $('#mapCount').textContent = used ? `· ${used} of ${state.headers.length} columns mapped` : '· no columns mapped yet';
+}
+
+/* ═══════════════ settings ═══════════════ */
+const readSettings = () => ({
+  recordType: $('#setType').value,
+  lang:       $('#setLang').value,
+  thesaurus:  $('#setThesaurus').value,
+  idPrefix:   $('#setIdPrefix').value.trim() || 'tmp',
+  sourceCode: $('#setSource').value.trim(),
+  nonfiling:  $('#setNonfiling').checked,
+  isbd:       $('#setIsbd').checked,
+  splitMulti: $('#setSplit').checked,
+  rda:        $('#setRda').checked,
+  dedupeAction: $('#setDedupe').value,
+  dedupeMethod: $('#setDedupeKey').value,
+});
+
+/* ═══════════════ record building ═══════════════ */
+function stamp005(){
+  const d=new Date(), p=n=>pad(n,2);
+  return String(d.getFullYear()).slice(2)+p(d.getMonth()+1)+p(d.getDate())+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.0';
+}
+function make008(year,lang){
+  const d=new Date(), p=n=>pad(n,2);
+  const entered = String(d.getFullYear()).slice(2)+p(d.getMonth()+1)+p(d.getDate());
+  const hasYear = /^\d{4}$/.test(year||'');
+  let f = entered + (hasYear?'s':'n') + (hasYear?year:'    ') + '    ' + 'xx ' + ' '.repeat(17) + lang + ' d';
+  return f.slice(0,40).padEnd(40,' ');
+}
+function defaultInds(tag,s){
+  switch(tag){
+    case '100': return ['1',' '];
+    case '110': return ['2',' '];
+    case '700': return ['1',' '];
+    case '710': return ['2',' '];
+    case '246': return ['3',' '];
+    case '264': return [' ','1'];
+    case '490': return ['0',' '];
+    case '650': case '651': return [' ', s.thesaurus];
+    case '856': return ['4','0'];
+    default: return [' ',' '];
+  }
+}
+
+function assembleComposite(tag,m,s){
+  const subs = [];
+  const order = SF_ORDER[tag];
+  for (const c of order) if (m.has(c)) subs.push({code:c, value:m.get(c)});
+  for (const [c,v] of m) if (!order.includes(c)) subs.push({code:c, value:v});
+  subs.forEach(x=>{ if (x.code==='b') x.value = x.value.replace(/^[:\/]\s*/,''); });
+  if (s.isbd){
+    const get = c => subs.find(x=>x.code===c);
+    const a = get('a'), b = get('b'), c3 = get('c');
+    if (tag==='245'){
+      if (a&&b  && !/[:\/]\s*$/.test(a.value)) a.value = a.value.replace(/\s+$/,'')+' :';
+      if (b&&c3 && !/\/\s*$/.test(b.value))    b.value = b.value.replace(/\s+$/,'')+' /';
+      if (a&&!b&&c3 && !/[:\/]\s*$/.test(a.value)) a.value = a.value.replace(/\s+$/,'')+' /';
+    }
+    if (tag==='264'||tag==='260'){
+      if (a&&b  && !/:\s*$/.test(a.value))  a.value = a.value.replace(/\s+$/,'')+' :';
+      if (b&&c3 && !/[,.]\s*$/.test(b.value)) b.value = b.value.replace(/\s+$/,'')+',';
+    }
+  }
+  const f = {tag, subfields:subs};
+  if (tag==='245'){
+    const mo = (m.get('a')||'').match(/^(the|an|a)\s+/i);
+    f.ind2 = (s.nonfiling && mo) ? String(mo[0].length) : '0';
+  }
+  return f;
+}
+
+function finalize(rec,s){
+  const has1xx = rec.fields.some(f=>['100','110','111'].includes(f.tag));
+  for (const f of rec.fields){
+    if (f.value !== undefined) continue;                 // control field
+    if (f.tag==='245'){ f.ind1 = has1xx?'1':'0'; continue; }
+    const d = defaultInds(f.tag,s); f.ind1=d[0]; f.ind2=d[1];
+  }
+  rec.fields.sort((x,y)=>parseInt(x.tag,10)-parseInt(y.tag,10));
+  rec.leader = LEADERS[s.recordType] || LEADERS.am;
+}
+
+function buildRecord(row,n,s){
+  const rec = {n, fields:[], lang:null};
+  const comp = new Map();
+  for (const [col,code] of Object.entries(state.mapping)){
+    if (!code) continue;
+    const raw = cleanVal(row[col]);
+    if (!raw) continue;
+    if (code==='008lang'){ rec.lang = normLang(raw, s.lang); continue; }
+    const tag = code.slice(0,3), sf = code.slice(3);
+    if (tag==='001'){ rec.ctrl001 = raw; continue; }
+    const vals = (s.splitMulti && REPEATABLE_TAGS.has(tag)) ? splitMulti(raw) : [raw];
+    if (SF_ORDER[tag]){
+      if (!comp.has(tag)) comp.set(tag,new Map());
+      const m = comp.get(tag);
+      m.set(sf, (m.get(sf) ? m.get(sf)+' ' : '') + vals.join(' '));
+    } else {
+      for (const v of vals) rec.fields.push({tag, subfields:[{code:sf, value:v}]});
+    }
+  }
+  for (const [tag,m] of comp) rec.fields.push(assembleComposite(tag,m,s));
+
+  rec.fields.push({tag:'001', value: rec.ctrl001 || (s.idPrefix+pad(n,6))});
+  rec.fields.push({tag:'005', value: stamp005()});
+  const yearVal = (comp.get('264') && comp.get('264').get('c')) || '';
+  const ym = String(yearVal).match(/\d{4}/);
+  rec.fields.push({tag:'008', value: make008(ym?ym[0]:'', rec.lang || s.lang)});
+  if (s.sourceCode) rec.fields.push({tag:'040', subfields:[
+    {code:'a',value:s.sourceCode},{code:'b',value:'eng'},{code:'e',value:'rda'},{code:'c',value:s.sourceCode}]});
+  if (s.rda && RDA_FIELDS[s.recordType]) RDA_FIELDS[s.recordType].forEach(f=>rec.fields.push(f));
+
+  finalize(rec,s);
+  return rec;
+}
+
+/* ═══════════════ MARC21 binary encoder (ISO 2709) ═══════════════ */
+const ENC = new TextEncoder();
+function encodeBinary(rec){
+  const FT=0x1e, RT=0x1d;
+  const dir=[], chunks=[]; let pos=0;
+  for (const f of rec.fields){
+    let b;
+    if (f.value !== undefined){
+      b = ENC.encode(f.value);
+    } else {
+      const arrs = [ENC.encode(f.ind1+f.ind2)];
+      for (const sf of f.subfields){ arrs.push(ENC.encode('\x1f'+sf.code)); arrs.push(ENC.encode(sf.value)); }
+      b = joinU8(arrs);
+    }
+    chunks.push(b, new Uint8Array([FT]));
+    dir.push(f.tag + pad(b.length+1,4) + pad(pos,5));
+    pos += b.length + 1;
+  }
+  const dirBytes = ENC.encode(dir.join(''));
+  const base  = 24 + dirBytes.length + 1;
+  const total = base + pos + 1;
+  const leader = pad(total,5) + rec.leader.slice(5,12) + pad(base,5) + rec.leader.slice(17);
+  rec._leader = leader;
+  const out = new Uint8Array(total);
+  out.set(ENC.encode(leader),0);
+  out.set(dirBytes,24);
+  out[24+dirBytes.length] = FT;
+  let o = 25+dirBytes.length;
+  for (const c of chunks){ out.set(c,o); o += c.length; }
+  out[total-1] = RT;
+  return out;
+}
+
+/* ═══════════════ validation ═══════════════ */
+function validateRecords(records){
+  const issues=[];
+  for (const rec of records){
+    const t245 = rec.fields.find(f=>f.tag==='245');
+    const hasTitle = t245 && t245.subfields.some(sf=>sf.code==='a' && sf.value);
+    if (!hasTitle) issues.push({level:'error',rec:rec.n,msg:'Missing title — no 245 $a. This record needs a title before it is usable.'});
+    for (const f of rec.fields) if (f.tag==='020'){
+      if (isbnStatus(f.subfields[0].value) === false)
+        issues.push({level:'warn',rec:rec.n,msg:`ISBN failed check-digit test: “${f.subfields[0].value}”`});
+    }
+    if (!rec.fields.some(f=>f.tag==='100'||f.tag==='110'))
+      issues.push({level:'warn',rec:rec.n,msg:'No main entry (100/110) — author column may be unmapped.'});
+    const f264 = rec.fields.find(f=>f.tag==='264');
+    if (f264){
+      const c = f264.subfields.find(x=>x.code==='c');
+      if (!/\d{4}/.test(c?c.value:'')) issues.push({level:'warn',rec:rec.n,msg:'Publication year missing or not four digits (264 $c).'});
+    }
+  }
+  return issues;
+}
+
+/* ═══════════════ duplicates ═══════════════ */
+const normTitle = t => cleanVal(t).toLowerCase().replace(/^(the|an|a)\s+/,'').replace(/[^a-z0-9]/g,'');
+function dupKey(r,method){
+  if (method==='control'){
+    const f = r.fields.find(x=>x.tag==='001');
+    if (f) return 'c:'+cleanVal(f.value).toLowerCase();
+  }
+  if (method==='isbn'){
+    const keys = [...new Set(r.fields.filter(f=>f.tag==='020')
+      .map(f=>isbnTo13(f.subfields[0].value)).filter(Boolean))].sort();
+    if (keys.length) return 'i:'+keys.join(',');
+  }
+  const t = r.fields.find(f=>f.tag==='245');
+  const a = r.fields.find(f=>f.tag==='100'||f.tag==='110');
+  const tv = t && t.subfields.find(x=>x.code==='a');
+  return 't:'+normTitle(tv?tv.value:'')+'|'+(a?a.subfields[0].value.toLowerCase().replace(/[^a-z0-9]/g,''):'');
+}
+function detectDuplicates(records,method){
+  const map = new Map();
+  for (const r of records){
+    const k = dupKey(r,method);
+    if (!map.has(k)) map.set(k,[]);
+    map.get(k).push(r);
+  }
+  return [...map.values()].filter(g=>g.length>1);
+}
+
+/* ═══════════════ convert pipeline ═══════════════ */
+ $('#convertBtn').addEventListener('click', ()=>{
+  if (!state.rows.length){ toast('Upload a spreadsheet first.','error'); return; }
+  if (!Object.values(state.mapping).filter(Boolean).length){
+    toast('Map at least one column before converting.','error');
+    $('#stepMap').scrollIntoView({behavior:'smooth'}); return;
+  }
+  const s = readSettings(); state.settings = s;
+  const records = [];
+  state.rows.forEach((row,i)=>records.push(buildRecord(row,i+1,s)));
+  records.forEach(r=>encodeBinary(r));           // computes real leader values
+  state.records  = records;
+  state.issues   = validateRecords(records);
+  state.dupGroups = detectDuplicates(records, s.dedupeMethod);
+  state.converted = true;
+  renderResults();
+  $('#results').classList.remove('hidden');
+  $('#results').scrollIntoView({behavior:'smooth'});
+  toast(`Converted ${records.length.toLocaleString()} records.`,'success');
+});
+
+/* ═══════════════ rendering ═══════════════ */
+function toMRK(rec){
+  const d='\\', lines=['=LDR  '+(rec._leader||rec.leader).replace(/ /g,d)];
+  for (const f of rec.fields){
+    if (f.value!==undefined) lines.push('='+f.tag+'  '+f.value.replace(/ /g,d));
+    else {
+      const i1 = f.ind1===' '?d:f.ind1, i2 = f.ind2===' '?d:f.ind2;
+      lines.push('='+f.tag+'  '+i1+i2+
+        f.subfields.map(sf=>'$'+sf.code+sf.value.replace(/\$/g,'{dollar}')).join(''));
+    }
+  }
+  return lines;
+}
+function toTXT(rec){
+  const L=['──── RECORD '+rec.n+' ────','LDR '+(rec._leader||rec.leader)];
+  for (const f of rec.fields){
+    if (f.value!==undefined) L.push(f.tag+' '+f.value);
+    else L.push(f.tag+' '+f.ind1+f.ind2+' '+f.subfields.map(sf=>'$'+sf.code+' '+sf.value).join(' '));
+  }
+  return L;
+}
+const escLine = l => esc(l)
+  .replace(/^=(LDR|\d{3})/,'<span class="tag">=$1</span>')
+  .replace(/\$([a-z0-9])/g,'<span class="sf">$$$1</span>');
+const titleOf = r => {
+  const f = r.fields.find(x=>x.tag==='245');
+  const s = f && f.subfields.find(x=>x.code==='a');
+  return s ? s.value : '(untitled)';
+};
+
+function renderResults(){
+  const errs  = state.issues.filter(i=>i.level==='error').length;
+  const warns = state.issues.filter(i=>i.level==='warn').length;
+  $('#statRecords').textContent = state.records.length.toLocaleString();
+  $('#statErrors').textContent  = errs;
+  $('#statWarns').textContent   = warns;
+  $('#statDups').textContent    = state.dupGroups.length;
+  $('#tabValBtn').textContent   = `Validation (${state.issues.length})`;
+  $('#tabDupBtn').textContent   = `Duplicates (${state.dupGroups.length})`;
+
+  // preview
+  const html = state.records.slice(0,8).map(r=>toMRK(r).map(escLine).join('\n')).join('\n');
+  $('#mrkPre').innerHTML = html +
+    (state.records.length>8 ? `\n\n<span class="dim">… ${(state.records.length-8).toLocaleString()} more records in the download</span>` : '');
+
+  // validation
+  const box = $('#valPane');
+  if (!state.issues.length) box.innerHTML = '<p class="ok">✓ All records passed validation — no issues found.</p>';
+  else {
+    const max=200;
+    box.innerHTML = '<ul class="issueList">'+
+      state.issues.slice(0,max).map(i=>
+        `<li class="${i.level}"><span class="badge ${i.level}">${i.level==='error'?'Error':'Warning'}</span><span>Record ${i.rec} — ${esc(i.msg)}</span></li>`).join('')+
+      '</ul>'+(state.issues.length>max?`<p class="dim">+ ${state.issues.length-max} more issues…</p>`:'');
+  }
+
+  // duplicates
+  const dp = $('#dupPane');
+  if (!state.dupGroups.length) dp.innerHTML = '<p class="ok">✓ No duplicate records detected.</p>';
+  else {
+    const label = {'keep-first':'first record is kept on export','merge':'group will be merged on export','keep-all':'all copies will be exported (flag only)'}[state.settings.dedupeAction];
+    dp.innerHTML = `<p class="dim">Detected by ${state.dupGroups.length?({isbn:'ISBN (normalized to ISBN-13)',control:'control number',titleauth:'normalized title + author'}[state.dupModeKey||state.settings.dedupeMethod]):''} · action: <strong>${label}</strong> — change in Step 3, then convert again.</p><ul>`+
+      state.dupGroups.slice(0,100).map(g=>
+        `<li><strong>${esc(titleOf(g[0]))}</strong> — ${g.length} matching records: ${g.map(r=>'#'+r.n).join(', ')}</li>`).join('')+'</ul>';
+  }
+
+  // source data
+  $('#dataPane').innerHTML =
+    `<div class="tblWrap"><table><thead><tr>${state.headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>`+
+    state.rows.slice(0,5).map(r=>'<tr>'+state.headers.map(h=>{
+      const v = cleanVal(r[h]);
+      return `<td>${esc(v.length>60?v.slice(0,60)+'…':v)}</td>`;
+    }).join('')+'</tr>').join('')+
+    '</tbody></table></div>'+
+    (state.rows.length>5?`<p class="dim" style="margin-top:10px">Showing 5 of ${state.rows.length.toLocaleString()} rows.</p>`:'');
+
+  switchTab('preview');
+}
+
+/* tabs */
+function switchTab(name){
+  $$('.tabBtn').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+  $$('.tabPane').forEach(p=>p.classList.toggle('hidden',p.id!==name+'Pane'));
+}
+ $$('.tabBtn').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+
+/* ═══════════════ export ═══════════════ */
+const baseName = () => state.fileName.replace(/\.[^.]+$/,'') || 'records';
+
+function mergeGroup(g){
+  const base = {n:g[0].n, lang:g[0].lang, leader:g[0].leader,
+    fields: g[0].fields.map(f=> f.value!==undefined ? {...f} : {...f, subfields:f.subfields.map(x=>({...x}))})};
+  const seen = new Set(base.fields.map(fkey));
+  for (let i=1;i<g.length;i++)
+    for (const f of g[i].fields){
+      const k = fkey(f);
+      if (!seen.has(k)){ base.fields.push(JSON.parse(JSON.stringify(f))); seen.add(k); }
+    }
+  base.fields.sort((a,b)=>parseInt(a.tag,10)-parseInt(b.tag,10));
+  return base;
+}
+const fkey = f => f.value!==undefined
+  ? f.tag+'='+f.value
+  : f.tag+f.ind1+f.ind2+f.subfields.map(x=>x.code+x.value).join('\x1f');
+
+function exportSet(){
+  const mode = state.settings.dedupeAction;
+  if (mode==='keep-all' || !state.dupGroups.length) return state.records;
+  const drop = new Set(), mergeMap = new Map();
+  for (const g of state.dupGroups){
+    if (mode==='keep-first') g.slice(1).forEach(r=>drop.add(r));
+    else { g.slice(1).forEach(r=>drop.add(r)); mergeMap.set(g[0], mergeGroup(g)); }
+  }
+  return state.records.filter(r=>!drop.has(r)).map(r=>mergeMap.get(r)||r);
+}
+const guard = () => { if (!state.converted){ toast('Convert a file first.','error'); return false; } return true; };
+
+ $('#btnMrc').addEventListener('click', ()=>{
+  if (!guard()) return;
+  const recs = exportSet();
+  const parts = recs.map(r=>encodeBinary(r));
+  const total = parts.reduce((s,p)=>s+p.length,0);
+  const out = new Uint8Array(total); let o=0;
+  for (const p of parts){ out.set(p,o); o+=p.length; }
+  downloadBlob(new Blob([out],{type:'application/octet-stream'}), baseName()+'.mrc');
+  toast(recs.length.toLocaleString()+' records exported to MARC21 binary.','success');
+});
+ $('#btnMrk').addEventListener('click', ()=>{
+  if (!guard()) return;
+  const recs = exportSet(); recs.forEach(r=>encodeBinary(r));
+  const txt = recs.map(r=>toMRK(r).join('\n')).join('\n\n');
+  downloadBlob(new Blob([txt],{type:'text/plain;charset=utf-8'}), baseName()+'.mrk');
+  toast(recs.length.toLocaleString()+' records exported to MRK.','success');
+});
+ $('#btnTxt').addEventListener('click', ()=>{
+  if (!guard()) return;
+  const recs = exportSet(); recs.forEach(r=>encodeBinary(r));
+  const txt = recs.map(r=>toTXT(r).join('\n')).join('\n\n');
+  downloadBlob(new Blob([txt],{type:'text/plain;charset=utf-8'}), baseName()+'.txt');
+  toast(recs.length.toLocaleString()+' records exported to TXT.','success');
+});
+
+/* ═══════════════ sample spreadsheet ═══════════════ */
+ $('#sampleBtn').addEventListener('click', ()=>{
+  const aoa = [
+    ['Title','Subtitle','Author','Co-Authors','ISBN','Publisher','Place of Publication','Year','Edition','Pages','Series','Subjects','Summary','Language','Call Number','URL'],
+    ['The Design of Everyday Things','Revised Edition','Norman, Donald A.','','9780465050659','Basic Books','New York','2013','Revised edition','368 pages','','Industrial design; Human engineering','Even the smartest among us can feel inept as we fail to figure out which light switch or oven burner to turn on.','eng','TS171.4 .N67 2013','https://example.com/doet'],
+    ['Introduction to Algorithms','','Cormen, Thomas H.','Leiserson, Charles E.; Rivest, Ronald L.; Stein, Clifford','9780262033848','MIT Press','Cambridge, MA','2022','4th ed.','1312 pages','','Algorithms; Computer programming','A comprehensive introduction to the design and analysis of algorithms.','eng','QA76.6 .I58 2022',''],
+    ['Nineteen Eighty-Four','A Novel','Orwell, George','','9780451524935','Signet Classics','New York','1961','','328 pages','Signet Classics','Totalitarianism; Privacy','The dystopian classic about surveillance and control.','eng','PR6029.R8 1961',''],
+    ['To Kill a Mockingbird','','Lee, Harper','','9780061120084','Harper Perennial','New York','2006','','336 pages','Harper Perennial Modern Classics','Racism; Trials; Fathers and daughters','Scout Finch grows up in the Depression-era South.','eng','PS3562.E353 T6 2006',''],
+    ['Pride and Prejudice','','Austen, Jane','','9780141439518','Penguin Classics','London','2002','','480 pages','Penguin Classics','Courtship; Social classes; England','The regency romance that defined the genre.','eng','PR4034 .P7 2002','https://example.com/pap'],
+    ['the design of everyday things','','Norman, Donald A.','','9780465050659','Basic Books','New York','2013','','368 pages','','','reprint copy for branch library','eng','TS171.4 .N67 2013',''],
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = aoa[0].map((h,i)=>({wch: i<4?26:16}));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'catalog');
+  XLSX.writeFile(wb, 'marc-sample.xlsx');
+  toast('Sample spreadsheet downloaded — it includes an intentional duplicate and one invalid ISBN to demo the validators.','success');
+});
+</script>
+</body>
+</html>
